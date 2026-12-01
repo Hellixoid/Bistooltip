@@ -3,7 +3,7 @@ import re
 
 from bs4 import BeautifulSoup
 
-from src.general import phases
+from src.general import phases, specs
 from src import dirsAndFiles
 from src.general.sortedSpec import SortedSpec, Item
 from src.wh import whSlots
@@ -85,7 +85,8 @@ class WhSpecDataParser:
             return
 
         table_items = self._parse_tables(doc)            # slot -> [item_id, ...] (ranked)
-        gp_items, gp_enchants = self._parse_gear_planner(doc)  # slot -> [item_id]; slot -> [spell_id]
+        # slot -> [item_id]; slot -> [spell_id]
+        gp_items, gp_enchants = self._parse_gear_planner(doc, specs.spec_to_class[sorted_spec.id])
 
         # Items: tables are primary; the gear planner fills slots the tables leave empty.
         for slot_name in list(table_items.keys()) + [s for s in gp_items if s not in table_items]:
@@ -120,15 +121,18 @@ class WhSpecDataParser:
                 current_slot = None
         return result
 
-    def _parse_gear_planner(self, doc):
+    def _parse_gear_planner(self, doc, class_name):
         """Read the gear-planner widget into slot_name -> [item_id] and
-        slot_name -> [enchant spell_id], in slot order."""
+        slot_name -> [enchant spell_id], in slot order. The class decides what
+        the ranged slot is called (see whSlots.relic_classes)."""
         items = {}
         enchants = {}
         for slot_div in doc.find_all('div', class_='wow-gear-slot'):
             slot_name = whSlots.gear_planner_slots.get(str(slot_div.get('data-slot-id')))
             if slot_name is None:
                 continue
+            if slot_name == 'Ranged' and class_name in whSlots.relic_classes:
+                slot_name = 'Relic'
             link = slot_div.find('a', href=_ITEM_RE)
             if link is not None:
                 item_id = int(_ITEM_RE.search(link['href']).group(1))

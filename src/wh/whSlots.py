@@ -15,8 +15,12 @@ gear_planner_slots = {
     "14": "Trinket",
     "16": "Weapon",
     "17": "Off hand",
-    "18": "Relic"
+    # Slot 18 is the ranged slot: bows, guns, thrown weapons and wands, except for the
+    # classes in relic_classes, which equip a relic (idol, libram, totem) there.
+    "18": "Ranged"
 }
+
+relic_classes = {"Druid", "Paladin", "Shaman"}
 
 # DEPRECATED: slot_to_slot_name and spec_to_slots below are only used by the legacy
 # table-based parser (WhSpecDataParser.normalize_slot_name). The live gear-planner parser
