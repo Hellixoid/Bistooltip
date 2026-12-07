@@ -4,7 +4,7 @@ import re
 
 from src import dirsAndFiles
 
-addon_version = "10.017"
+addon_version = "10.018"
 
 
 def get_file_data(path):
