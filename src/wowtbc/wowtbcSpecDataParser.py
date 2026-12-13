@@ -57,9 +57,14 @@ class WowtbcSpecDataParser:
     id is the enchant spell id (the client renders it via SetSpellByID), so it
     is emitted as a type="spell" enhancement, like the wowhead source.
 
-    Both items and enchants come from the single 'pre-raid' section (falling
-    back to 'pre-raid-realistic' if pre-raid is absent); there is no per-cap
-    enchant set."""
+    Phases: the page carries a Pre-raid list ('pre-raid', falling back to
+    'pre-raid-realistic') and a Tier-1 list ('t1'), each with its own gear and
+    enchants. They map to the Pre-raid and T1 phases. The caps[<level-cap>]
+    bracket lists are only a fallback for the Pre-raid phase when no pre-raid
+    gear list is present."""
+
+    # (phase name, bisList section key) pairs, in display order.
+    _PHASE_SECTIONS = [("Pre-raid", "pre-raid"), ("T1", "t1")]
 
     def parse(self, spec_path):
         with open(spec_path, encoding="utf-8") as json_file:
@@ -69,16 +74,20 @@ class WowtbcSpecDataParser:
         spec_id = pc['spec']
         bis = pc['bisList']
         sorted_spec = SortedSpec(spec_id)
-        phase_name = phases.id_to_phase[0]
 
-        section = bis.get('pre-raid') or bis.get('pre-raid-realistic') or {}
-        gear = section.get('gear')
-        if isinstance(gear, dict) and gear:
-            self._parse_gear(gear, spec_id, phase_name, sorted_spec)
-        else:
-            self._parse_caps(bis.get('caps') or {}, spec_id, phase_name, sorted_spec)
+        for phase_name, key in self._PHASE_SECTIONS:
+            section = bis.get(key)
+            if key == "pre-raid" and not (isinstance(section, dict) and section.get('gear')):
+                section = bis.get('pre-raid-realistic')
+            section = section if isinstance(section, dict) else {}
+            gear = section.get('gear')
+            if isinstance(gear, dict) and gear:
+                self._parse_gear(gear, spec_id, phase_name, sorted_spec)
+            elif key == "pre-raid":
+                # Only the Pre-raid phase falls back to the level-cap brackets.
+                self._parse_caps(bis.get('caps') or {}, spec_id, phase_name, sorted_spec)
+            self._parse_enchants(section, spec_id, phase_name, sorted_spec)
 
-        self._parse_enchants(section, spec_id, phase_name, sorted_spec)
         return sorted_spec
 
     def _parse_gear(self, gear, spec_id, phase_name, sorted_spec):

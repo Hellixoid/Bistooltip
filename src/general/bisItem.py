@@ -1,5 +1,4 @@
-from src.general import specs
-from src.general.phases import phases
+from src.general import specs, phases
 
 
 class BisItem:
@@ -11,7 +10,7 @@ class BisItem:
     def add_bis_statement(self, spec_id, item_suffix, slot_name, phase_name, ordinal):
         spec = self.specs.get(spec_id)
         if spec is None:
-            spec = Spec(spec_id)
+            spec = Spec(spec_id, self.source_name)
             self.specs[spec_id] = spec
         spec.add_bis_statement(item_suffix, slot_name, phase_name, ordinal)
 
@@ -36,14 +35,15 @@ class BisItem:
 
 
 class Spec:
-    def __init__(self, spec_id):
+    def __init__(self, spec_id, source_name):
         self.spec_id = spec_id
+        self.source_name = source_name
         self.slots = {}
 
     def add_bis_statement(self, item_suffix, slot_name, phase_name, ordinal):
         slot = self.slots.get(slot_name)
         if slot is None:
-            slot = Slot(slot_name)
+            slot = Slot(slot_name, self.source_name)
             self.slots[slot_name] = slot
         slot.add_bis_statement(item_suffix, phase_name, ordinal)
 
@@ -61,15 +61,16 @@ class Spec:
 
 
 class Slot:
-    def __init__(self, slot_name):
+    def __init__(self, slot_name, source_name):
         self.name = slot_name
+        self.source_name = source_name
         self.phases = []
         self.suffix = ""
-        for _ in phases.keys():
+        for _ in phases.phases.keys():
             self.phases.append('-')
 
     def add_bis_statement(self, item_suffix, phase_name, ordinal):
-        phase_index = phases.get(phase_name)
+        phase_index = phases.phases.get(phase_name)
         if phase_index is None:
             return
         if self.phases[phase_index] == '-' or self.phases[phase_index] > ordinal:
@@ -77,13 +78,11 @@ class Slot:
             self.suffix = item_suffix
 
     def phase_bis_str(self):
-        phase_bis_str = ""
-        for i in range(len(phases.keys())):
-            if i != 0:
-                phase_bis_str += " / "
-            phase_bis_str += str(self.phases[i])
-        return phase_bis_str
-        pass
+        # Emit only the phases this source publishes, in display order.
+        parts = []
+        for name in phases.phases_for(self.source_name):
+            parts.append(str(self.phases[phases.phases[name]]))
+        return " / ".join(parts)
 
     def __str__(self):
         return f'{{ ["name"] = "{self.name}", ["suffix"] = "{self.suffix}", ["ranks"] = "{self.phase_bis_str()}" }}'

@@ -8,6 +8,7 @@ class BisListConstructor:
         self.sorted_specs = sorted_specs
 
     def save_data(self, output_file, source_name):
+        src_phases = phases.phases_for(source_name)
         with open(output_file, 'w') as file:
             file.write('Bistooltip_' + source_name + '_bislists = {};\n')
             for class_name in classes.classes:
@@ -37,6 +38,8 @@ class BisListConstructor:
                     for slot in sorted_spec.slots.values():
                         for phase in slot.phases:
                             phase_name = phases.phase_to_name[phase.name]
+                            if phase_name not in src_phases:
+                                continue
                             if not (phase_name in spec_dict[spec_id]):
                                 spec_dict[spec_id][phase_name] = {}
                             if not (slot.name in spec_dict[spec_id][phase_name]):
@@ -58,6 +61,8 @@ class BisListConstructor:
                     for slot in sorted_spec.slots.values():
                         for phase in slot.phases:
                             phase_name = phases.phase_to_name[phase.name]
+                            if phase_name not in src_phases:
+                                continue
                             if not (phase_name in enhancements_dict[spec_id]):
                                 enhancements_dict[spec_id][phase_name] = {}
                             enchs = [None] * 6
@@ -77,9 +82,9 @@ class BisListConstructor:
                 spec_name = specs.spec_to_spec_name[spec_id]
 
                 file.write(f'Bistooltip_{source_name}_bislists["{class_name}"]["{spec_name}"] = {"{}"};\n')
-                for phase in phases.phases:
+                for phase_name in src_phases:
                     file.write(
-                        f'Bistooltip_{source_name}_bislists["{class_name}"]["{spec_name}"]["{phases.phase_to_name[phase]}"]'
+                        f'Bistooltip_{source_name}_bislists["{class_name}"]["{spec_name}"]["{phase_name}"]'
                         f' = {"{}"};\n')
 
                 for phase_name, phase in spec.items():
@@ -132,7 +137,7 @@ class BisListConstructor:
         file.write('\n')
 
         file.write(f'Bistooltip_{source_name}_phases = {{ ')
-        phase_names = [phases.phase_to_name[p] for p in phases.phases]
+        phase_names = phases.phases_for(source_name)
         for phase_index, phase_name in enumerate(phase_names, start=1):
             file.write(f'"{phase_name}"')
             if phase_index == len(phase_names):
