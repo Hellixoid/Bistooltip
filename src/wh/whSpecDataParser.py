@@ -66,9 +66,12 @@ class WhSpecDataParser:
       Many Forever guides leave the tables as empty '-' placeholders, so the
       planner is used as a per-slot fallback for items.
 
-    Items: table first, gear planner as fallback for any slot the tables leave
-    empty. Enchants: always taken from the gear planner (its enchant links are
-    spell ids the client can render directly)."""
+    Items: the gear planner is the BiS 1 pick for each slot, and the ranked
+    table entries follow as BiS 2, 3, ... (merged per slot, de-duplicated). A
+    slot the gear planner leaves empty falls back to the table list alone, and a
+    slot with no table keeps just the planner pick. Enchants: always taken from
+    the gear planner (its enchant links are spell ids the client can render
+    directly)."""
 
     def parse(self, spec_id):
         sorted_spec = SortedSpec(spec_id)
@@ -90,9 +93,12 @@ class WhSpecDataParser:
         # slot -> [item_id]; slot -> [spell_id]
         gp_items, gp_enchants = self._parse_gear_planner(doc, specs.spec_to_class[sorted_spec.id])
 
-        # Items: tables are primary; the gear planner fills slots the tables leave empty.
-        for slot_name in list(table_items.keys()) + [s for s in gp_items if s not in table_items]:
-            ids = table_items.get(slot_name) or gp_items.get(slot_name) or []
+        # Items: the gear planner is BiS 1, the ranked tables follow as BiS 2, 3, ...
+        for slot_name in list(gp_items.keys()) + [s for s in table_items if s not in gp_items]:
+            ids = []
+            for item_id in (gp_items.get(slot_name) or []) + (table_items.get(slot_name) or []):
+                if item_id not in ids:
+                    ids.append(item_id)
             for i, item_id in enumerate(ids):
                 sorted_spec.add_item(slot_name, phase_name, Item(item_id, 0, None), i == 0)
 
