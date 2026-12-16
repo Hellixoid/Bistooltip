@@ -19,8 +19,10 @@ phase_to_name = {
 }
 
 # Phases each source publishes, in display order (names drawn from `phases`).
+# The Wowhead source publishes a single page (WoW Forever's current-tier list),
+# which is the T1 list, so it maps to the T1 phase.
 source_phases = {
-    "wh": ["Pre-raid"],
+    "wh": ["T1"],
     "wowtbc": ["Pre-raid", "T1"],
 }
 

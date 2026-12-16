@@ -73,15 +73,20 @@ class WhSpecDataParser:
     the gear planner (its enchant links are spell ids the client can render
     directly)."""
 
+    # The gatherer saves the single scraped page under this suffix
+    # (whSpecDataGatherer.PHASE_ID); it is just the scrape slot and is
+    # independent of which display phase the page maps to.
+    _FILE_ID = 0
+
     def parse(self, spec_id):
         sorted_spec = SortedSpec(spec_id)
-        # The Wowhead source is a single phase for now; iterate only its phases.
-        for phase_name in phases.phases_for("wh"):
-            phase_id = phases.phases[phase_name]
-            file_path = os.path.join(dirsAndFiles.wh_spec_data_dir, spec_id + "." + str(phase_id))
-            with open(file_path, "r", encoding="utf-8") as html_file:
-                soup = BeautifulSoup(html_file.read(), 'html.parser')
-                doc = soup.find("div", {"id": "guide-body"}) or soup
+        # The Wowhead source is a single phase for now; the one scraped page maps
+        # to whichever phase source_phases assigns it (currently T1).
+        file_path = os.path.join(dirsAndFiles.wh_spec_data_dir, spec_id + "." + str(self._FILE_ID))
+        with open(file_path, "r", encoding="utf-8") as html_file:
+            soup = BeautifulSoup(html_file.read(), 'html.parser')
+            doc = soup.find("div", {"id": "guide-body"}) or soup
+            for phase_name in phases.phases_for("wh"):
                 self.extract_spec_data(doc, phase_name, sorted_spec)
         return sorted_spec
 
