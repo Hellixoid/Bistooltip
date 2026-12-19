@@ -1,4 +1,5 @@
 import os.path
+import re
 import time
 
 from bs4 import BeautifulSoup
@@ -55,6 +56,7 @@ def save_spec_page(data_dir, spec_id, driver):
 
     driver.get(url)
     _wait_for_gear_planner(driver)
+    _select_raid_tab(driver)
 
     soup = BeautifulSoup(driver.page_source, 'html.parser')
     doc = soup.find("div", {"id": "guide-body"})
@@ -81,6 +83,46 @@ def _wait_for_gear_planner(driver):
         return  # guide has no gear-planner items (unfilled spec)
     # The whole set hydrates together; give the remaining slots a moment to fill.
     time.sleep(1.0)
+
+
+# BiS-set tab buttons on newer pages: data-href like "#bis-sets-raid-bis-alliance"
+# or, with a class/spec prefix, "#balance-bis-sets-active-bis".
+_BIS_SET_TAB = 'button[role="tab"][data-href*="bis-sets"]'
+
+
+def _select_raid_tab(driver):
+    """Newer pages split the BiS planner into tabs (Pre-Raid BiS / Raid BiS ...),
+    each with its own lazily-hydrated gear planner. Click the first non-pre-raid
+    tab so the raid (T1) set hydrates before we save the page; the parser then
+    reads from it. Best effort: pages without these tabs, or a raid tab that is
+    still an empty placeholder, are left as they are."""
+    try:
+        buttons = driver.find_elements(By.CSS_SELECTOR, _BIS_SET_TAB)
+    except Exception:
+        return
+    target = None
+    for btn in buttons:
+        href = (btn.get_attribute('data-href') or '')
+        # Skip pre-raid tabs ("pre-raid" / "pre raid" / "preraid" in href or label).
+        combined = re.sub(r'[^a-z]', '', (href + ' ' + (btn.text or '')).lower())
+        if 'preraid' not in combined:
+            target = (btn, href)
+            break
+    if target is None:
+        return  # only a pre-raid tab (or no tabs at all)
+    btn, href = target
+    try:
+        driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", btn)
+        driver.execute_script("arguments[0].click();", btn)
+    except Exception:
+        return
+    panel_item = 'div#tab-' + href.lstrip('#') + ' ' + _PLANNER_ITEM
+    try:
+        WebDriverWait(driver, 10).until(
+            lambda d: d.find_elements(By.CSS_SELECTOR, panel_item))
+        time.sleep(1.0)
+    except TimeoutException:
+        return  # raid tab is still an empty placeholder; pre-raid stays the fallback
 
 
 def get_url(spec_id):

@@ -94,9 +94,23 @@ class WhSpecDataParser:
         if doc is None:
             return
 
+        # Newer Wowhead pages split the BiS gear planner into tabs
+        # (Pre-Raid BiS / Raid BiS Alliance / ...). Parse the planner from the
+        # first non-pre-raid tab that actually has gear (that is the T1/raid set
+        # this source maps to); on older single-planner pages the scope is the
+        # whole document. When only an empty-placeholder raid tab exists, there
+        # is no planner to use (scope is None) and the ranked tables are the only
+        # item source. The per-slot tables are not tabbed, so they stay
+        # document-wide.
+        planner_scope = self._select_planner_scope(doc)
+
         table_items = self._parse_tables(doc)            # slot -> [item_id, ...] (ranked)
         # slot -> [item_id]; slot -> [spell_id]
-        gp_items, gp_enchants = self._parse_gear_planner(doc, specs.spec_to_class[sorted_spec.id])
+        if planner_scope is not None:
+            gp_items, gp_enchants = self._parse_gear_planner(
+                planner_scope, specs.spec_to_class[sorted_spec.id])
+        else:
+            gp_items, gp_enchants = {}, {}
 
         # Items: the gear planner is BiS 1, the ranked tables follow as BiS 2, 3, ...
         for slot_name in list(gp_items.keys()) + [s for s in table_items if s not in gp_items]:
@@ -111,6 +125,52 @@ class WhSpecDataParser:
         for slot_name, spell_ids in gp_enchants.items():
             for spell_id in spell_ids:
                 sorted_spec.add_enchant(slot_name, phase_name, {"type": "spell", "id": spell_id})
+
+    def _bis_set_tabs(self, doc):
+        """Ordered [(label, panel_element)] for the BiS-set tabs, if any.
+
+        The tab buttons look like
+        ``button[role=tab][data-href="#bis-sets-raid-bis-alliance"]`` and the
+        panel they show has id ``tab-bis-sets-raid-bis-alliance`` (the data-href
+        with the leading '#' dropped and 'tab-' prepended). The href may carry a
+        class/spec prefix (e.g. ``#balance-bis-sets-active-bis``), so match
+        'bis-sets' anywhere in it."""
+        tabs = []
+        for btn in doc.find_all('button', attrs={'role': 'tab'}):
+            href = btn.get('data-href') or ''
+            if not href.startswith('#') or 'bis-sets' not in href:
+                continue  # not a BiS-set tab (e.g. the planner's Gear/Talents tabs)
+            panel = doc.find(id='tab-' + href[1:])
+            tabs.append((btn.get_text(strip=True), panel))
+        return tabs
+
+    @staticmethod
+    def _panel_has_gear(panel):
+        return panel is not None and panel.select_one(
+            'div.wow-gear-slot a[href*="item="]') is not None
+
+    def _select_planner_scope(self, doc):
+        """Choose which element to read the gear planner from, or None to read no
+        gear planner at all.
+
+        On BiS-set-tabbed pages we only use the first non-pre-raid tab that has
+        gear (the raid/T1 set). If no raid tab is populated yet (they are empty
+        placeholders), we return None rather than falling back to the pre-raid
+        tab: its items are pre-raid, and promoting them to BiS 1 would be wrong,
+        so the ranked tables become the only item source. A page with no BiS-set
+        tabs (the older single-planner layout) still uses the whole document."""
+        tabs = self._bis_set_tabs(doc)
+        if not tabs:
+            return doc
+        for label, panel in tabs:
+            if not self._is_pre_raid(label) and self._panel_has_gear(panel):
+                return panel
+        return None
+
+    @staticmethod
+    def _is_pre_raid(label):
+        # Match "Pre-Raid", "Pre Raid", "Budget Pre-Raid", etc. (any punctuation).
+        return 'preraid' in re.sub(r'[^a-z]', '', (label or '').lower())
 
     def _parse_tables(self, doc):
         """Read the 'Best in Slot ...' heading + table layout into
